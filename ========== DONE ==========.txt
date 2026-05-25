@@ -1,0 +1,24 @@
+========== DONE ==========
+VMs:       16   -> /home/ag385034/AzureVMInventory_20260524_150740/VMs.csv
+Disks:     133 -> /home/ag385034/AzureVMInventory_20260524_150740/Disks.csv
+SQL:       4  -> /home/ag385034/AzureVMInventory_20260524_150740/SQL.csv
+Dashboard:                  -> /home/ag385034/AzureVMInventory_20260524_150740/Dashboard.html
+
+.\Get-AzureVMInventory_1.ps1 
+./Get-AzureVMInventory.ps1 -SubscriptionFile .\subs.txt
+
+SQL Detection breakdown:
+  Azure metadata (image/provider) : 4
+  In-guest registry               : 0
+  In-guest service                : 0
+  In-guest evidence-only          : 0
+  Linux                           : 0
+
+Log: /home/ag385034/AzureVMInventory_20260524_150740/Errors.log
+
+
+
+.\Get-AzureVMInventory_SUBS2_new.ps1 -SubscriptionFile .\subs.txt
+
+
+.\Get-AzureVMInventory_1.ps1 -SubscriptionFile .\subs.txt -vmnames 

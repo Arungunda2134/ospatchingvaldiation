@@ -1,0 +1,1 @@
+﻿Remove-Item 'E:\Serverstatus_AP.CSV'

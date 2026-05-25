@@ -1,0 +1,889 @@
+  
+      
+CREATE PROCEDURE [dbo].[usp_after_patching_summary_mail]      
+AS      
+      
+      
+BEGIN      
+IF OBJECT_ID('tempdb..#dbstatus') IS NOT NULL       
+BEGIN       
+    DROP TABLE #dbstatus       
+END      
+      
+IF OBJECT_ID('tempdb..#servicetable') IS NOT NULL       
+BEGIN       
+    DROP TABLE #servicetable       
+END      
+      
+IF OBJECT_ID('tempdb..#GetMirroingStatus_ap') IS NOT NULL       
+BEGIN       
+    DROP TABLE #GetMirroingStatus_ap       
+END      
+      
+IF OBJECT_ID('tempdb..#ap_errorlog') IS NOT NULL       
+BEGIN       
+    DROP TABLE #ap_errorlog       
+END      
+IF OBJECT_ID('tempdb..#Serverstatus') IS NOT NULL       
+BEGIN       
+    DROP TABLE #Serverstatus       
+END      
+IF OBJECT_ID('tempdb..#logshipping_status') IS NOT NULL       
+BEGIN       
+    DROP TABLE #logshipping_status       
+END      
+      
+IF OBJECT_ID('tempdb..#GetAAG_STATUS') IS NOT NULL       
+BEGIN       
+    DROP TABLE #GetAAG_STATUS       
+END      
+      
+IF OBJECT_ID('tempdb..#Serverinvloved') IS NOT NULL       
+BEGIN       
+    DROP TABLE #Serverinvloved       
+END      
+IF OBJECT_ID('tempdb..#Serverstatus') IS NOT NULL       
+BEGIN       
+    DROP TABLE #Serverstatus       
+END      
+      
+IF OBJECT_ID('tempdb..#totalsummary1') IS NOT NULL       
+BEGIN       
+    DROP TABLE #totalsummary1       
+END      
+      
+IF OBJECT_ID('tempdb..#AllServerinfo') IS NOT NULL       
+BEGIN       
+    DROP TABLE #AllServerinfo       
+END      
+IF OBJECT_ID('tempdb..#sumamry1') IS NOT NULL       
+BEGIN       
+    DROP TABLE #sumamry1       
+END      
+         
+   --Server status detaiails       
+----------------------------------------------------------------------------------------------------------------------------------------------      
+truncate table admindb.dbo.Get_Temp_BP_Serverstatus      
+truncate table admindb.dbo.Get_Temp_AP_Serverstatus      
+Bulk Insert admindb.dbo.Get_Temp_AP_Serverstatus  FROM 'E:\Serverstatus_AP.csv' WITH ( FIRSTROW = 2,FIELDTERMINATOR = ',',ROWTERMINATOR = '\n')      
+BULK INSERT admindb.dbo.Get_Temp_BP_Serverstatus  FROM 'E:\Serverstatus_BP.csv' WITH ( FIRSTROW = 2,FIELDTERMINATOR = ',',ROWTERMINATOR = '\n')      
+update admindb.dbo.Get_Temp_BP_Serverstatus      
+set serverStaus = replace(serverStaus, '"', '')      
+update admindb.dbo.Get_Temp_BP_Serverstatus      
+set servername=replace(servername, '"', '')      
+update admindb.dbo.Get_Temp_AP_Serverstatus      
+set serverStaus = replace(serverStaus, '"', '')      
+update admindb.dbo.Get_Temp_AP_Serverstatus      
+set servername=replace(servername, '"', '')      
+       
+         
+      
+select       
+servername,      
+serverStaus      
+into #Serverstatus      
+from AdminDB.dbo.Get_Temp_AP_Serverstatus      
+       
+  except       
+select       
+servername,      
+serverStaus      
+from AdminDB.dbo.Get_Temp_BP_Serverstatus      
+      
+---------------------------------------------------------------------------------------------------------------------------------------------------------      
+      
+---Get Sql services STatus       
+select       
+servername      
+,name      
+,StartMode      
+,status       
+into #servicetable from  [dbo].[Get_Temp_AP_sqlservices]      
+      
+      
+except       
+select       
+servername      
+,name      
+,StartMode      
+,status      
+ from  [dbo].[Get_Temp_BP_sqlservices]      
+      
+------------------------------------      
+      
+ select DISTINCT servername  into #Serverinvloved from AdminDB.dbo.Get_Temp_AP_Serverstatus      
+--------------------------------------------------------      
+      
+--Get Database status      
+  
+  
+SELECT A.servername, A.databasename, A.state_desc  
+into #dbstatus   FROM [dbo].[Get_Temp_AP_dbstatus] A  
+LEFT JOIN [dbo].[Get_Temp_BP_dbstatus] B  
+ON A.servername = B.servername  
+AND A.databasename = B.databasename  
+AND A.state_desc = B.state_desc  
+where a.state_desc!=b.state_desc  
+  
+  
+  
+  
+  
+--select servername,databasename,state_desc  into #dbstatus from [dbo].[Get_Temp_AP_dbstatus]      
+--except      
+--select servername,databasename,state_desc from [dbo].[Get_Temp_BP_dbstatus]      
+      
+------------------------------------------------------------      
+---Get Mirroing Status      
+ select [servername]      
+      ,[Databasename]      
+      ,[mirroring_state_desc]      
+      ,[mirroring_role_desc]      
+      ,[mirroring_partner_instance] into #GetMirroingStatus_ap from [Get_Temp_AP_MirroingStatus]       
+ except      
+  select [servername]      
+      ,[Databasename]      
+      ,[mirroring_state_desc]      
+      ,[mirroring_role_desc]      
+      ,[mirroring_partner_instance] from [Get_Temp_BP_MirroingStatus]      
+----------------------------------------------------------------------------------------      
+SELECT  [servername]      
+      ,[primary_server]      
+      ,[primary_database]      
+      ,[restore_delay]      
+      ,[time_since_last_restore]      
+      ,[last_copied_date]      
+      ,[last_restored_date]      
+      ,[last_copied_file]      
+      ,[last_restored_file]      
+      ,[disconnect_users]      
+      ,[backup_source_directory]      
+      ,[backup_destination_directory]      
+      ,[monitor_server]      
+   into #logshipping_status FROM [AdminDB].[dbo].[Get_Temp_AP_Logshippingstatus]      
+  except       
+  SELECT  [servername]      
+      ,[primary_server]      
+      ,[primary_database]      
+      ,[restore_delay]      
+      ,[time_since_last_restore]      
+      ,[last_copied_date]      
+      ,[last_restored_date]      
+      ,[last_copied_file]      
+      ,[last_restored_file]      
+      ,[disconnect_users]      
+      ,[backup_source_directory]      
+      ,[backup_destination_directory]      
+      ,[monitor_server]      
+  FROM [AdminDB].[dbo].[Get_Temp_BP_Logshippingstatus]      
+      
+  ----------------------------------------------------------------------------------------      
+  SELECT [ServerName]      
+      ,[state]      
+      ,[ip_address]      
+      ,[AG_Name]      
+      ,[Listener]      
+      ,[active_node]      
+      ,[passive_node]      
+      ,[role_desc]      
+      
+  into #GetAAG_STATUS     
+  FROM [AdminDB].[dbo].[Get_Temp_AP_AAG_status]      
+  except       
+SELECT  [ServerName]      
+      ,[state]      
+      ,[ip_address]      
+      ,[AG_Name]      
+      ,[Listener]      
+      ,[active_node]      
+      ,[passive_node]      
+      ,[role_desc]      
+  FROM [AdminDB].[dbo].[Get_Temp_BP_AAG_status]      
+      
+  ---------------------------------------------      
+--error Log status       
+      
+select top 10 * into #ap_errorlog from Get_Temp_AP_errorlog where Text like '%error%'      
+and ProcessInfo!='Logon'      
+and text not like '%DBCC%'      
+and text not like '%checkdb%'      
+and ProcessInfo !='Backup'      
+and text not like '%reinitialized%'      
+      
+      
+      
+-----------------------------------------------------------------      
+declare @ToatlServers int       
+,@ToatalDB int       
+,@TotalServices int       
+      
+      
+select @ToatalDB=  count(databasename)from admindb.dbo.Get_Temp_AP_dbstatus       
+select @ToatlServers=count(servername) from admindb.dbo.Get_Temp_AP_Serverstatus      
+select @TotalServices=count(name) from admindb.dbo.Get_Temp_AP_sqlservices      
+      
+--select @ToatlServers as ToatlServers,@ToatalDB as ToatalDB,@TotalServices as Totalservices       
+      
+declare  @totalsummary table (ToatlServers int ,ToatalDB int,Totalservices int)      
+      
+insert into @totalsummary      
+select @ToatlServers as ToatlServers,@ToatalDB as ToatalDB,@TotalServices as Totalservices      
+      
+declare @Serverstatus int      
+,@servicetable int      
+,@dbstatus int      
+,@GetMirroingStatus_ap int      
+,@logshipping_status int      
+,@GetAAG_STATUS int      
+      
+       
+select @Serverstatus= count(servername) from #Serverstatus      
+select @servicetable= count(name)  from #servicetable      
+select @dbstatus= count(databasename) from #dbstatus      
+select @GetMirroingStatus_ap= count(servername) from #GetMirroingStatus_ap      
+select @logshipping_status= count(distinct servername)  from #logshipping_status      
+select @GetAAG_STATUS= count(servername) from #GetAAG_STATUS      
+      
+      
+declare @AllServerinfo table       
+(      
+ Serverstatus int      
+,servicetable int      
+,dbstatus int      
+,GetMirroingStatus_ap int      
+,logshipping_status int      
+,GetAAG_STATUS int)      
+      
+insert into @AllServerinfo      
+select @Serverstatus      
+,@servicetable      
+,@dbstatus      
+,@GetMirroingStatus_ap      
+,@logshipping_status      
+,@GetAAG_STATUS      
+      
+      
+create table #sumamry1      
+(servername varchar(max),       
+afterpatching varchar(max) ,      
+beforepatching varchar(max),      
+dbstatus varchar(max),      
+logshipping_status varchar(max),      
+GetMirroingStatus_ap varchar(max),      
+GetAAG_STATUS varchar(max),      
+comments varchar(max)      
+      
+)      
+      
+insert #sumamry1        
+(      
+servername,      
+afterpatching,      
+beforepatching,      
+dbstatus,      
+logshipping_status,      
+GetMirroingStatus_ap,      
+GetAAG_STATUS      
+)      
+      
+  select distinct       
+  servername,      
+  case (select count(1) from #servicetable sc where sc.servername=SIV.servername) when 0 then 'online'else 'offline' end ,      
+  case(select count(1) from #servicetable sc where sc.servername=SIV.servername)when 0 then 'online'else 'offline' end,      
+  case (select count(1) from #dbstatus db where db.servername=SIV.servername)when 0 then 'good' else 'Verify' end,      
+  case (select count(1) from #logshipping_status ls where ls.servername=SIV.servername)when 0 then 'good' else 'Verify' end,      
+  case(select count(1) from #GetMirroingStatus_ap mir where mir.servername=SIV.servername)when 0 then 'good' else 'Verify' end,      
+  case(select count(1) from #GetAAG_STATUS aag where aag.servername=SIV.servername)when 0 then 'good' else 'Verify' end      
+  from #Serverinvloved SIV       
+      
+ --set comments=      
+ --case  when (@dbstatus= 0) and (@logshipping_status=0) then 'good' else 'verify' end       
+        
+      
+      
+      
+--select servername,afterpatching,beforepatching,comments  into #sumamry2 from #sumamry1      
+      
+ update  #sumamry1      
+ set comments=case when dbstatus = 'good' and logshipping_status = 'good'       
+and GetMirroingStatus_ap = 'good' and logshipping_status = 'good' then 'good' else 'verify' end      
+      
+      
+select * into #AllServerinfo from @AllServerinfo      
+select * into #totalsummary1 from @totalsummary      
+      
+-----------------------------------------------      
+--DBMailgeneration      
+------------------------------------------------------      
+declare @emailSubject varchar(100),@body1 nvarchar(max),      
+       @TextTitle1 varchar(100),   @body2 nvarchar(max),      
+       @textTitle2 varchar(100),   @body3 nvarchar(max),      
+    @textTitle3 varchar(100),   @body4 nvarchar(max),      
+    @TextTitle4 varchar(100),   @body5 nvarchar(max),      
+    @TextTitle5 varchar(100),   @body6 nvarchar(max),      
+    @TextTitle6 varchar(100),   @body7 nvarchar(max),      
+    @TextTitle7 Varchar(100),   @body8 nvarchar(max),      
+    @TextTitle8 Varchar(100), @body nvarchar(max),      
+    @TextTitle9 Varchar(100), @body9 nvarchar(max),      
+    @TextTitle10 Varchar(100), @body10 nvarchar(max),      
+    @TextTitle11 Varchar(100), @body11 nvarchar(max),      
+       @tableHTML nvarchar(max),  @tableHeaders1 nvarchar(max),      
+    @tableHTML1 nvarchar(max), @tableHeaders2 nvarchar(max),      
+    @tableHTML2 nvarchar(max), @tableHeaders3 nvarchar(max),      
+    @tableHTML3 nvarchar(max), @tableHeaders4 nvarchar(max),      
+    @tableHTML4 nvarchar(max), @tableHeaders5 nvarchar(max),      
+    @tableHTML5 nvarchar(max), @tableHeaders6 nvarchar(max),      
+    @tableHTML6 nvarchar(max), @tableHeaders7 nvarchar(max),      
+    @tableHTML7 nvarchar(max), @tableHeaders  nvarchar(max),      
+    @tableHTML8 nvarchar(max), @tableHeaders8  nvarchar(max),      
+    @tableHTML9 nvarchar(max), @tableHeaders9  nvarchar(max),      
+    @tableHTML10 nvarchar(max), @tableHeaders10  nvarchar(max),      
+    @tableHTML11 nvarchar(max), @tableHeaders11  nvarchar(max),      
+    @TextTitle  varchar(100),      
+    @htmlTags varchar(max),@bodyTag varchar(max),@endHtmlTag varchar(max)      
+      
+select @htmlTags = '<html><head><style>      
+            td {      
+                border: solid black 1px;      
+                padding-left: 5px;      
+                padding-right: 5px;      
+                padding-top: 1px;      
+                padding-bottom: 1px;      
+                font-size: 11pt;      
+            }      
+   div {      
+            margin-top: 20px;      
+            margin-left: 5px;      
+            margin-bottom: 15px;      
+            font-weight: bold;      
+            font-size: 1.3em;      
+            font-family: calibri;      
+        }      
+        </style>      
+    </head>'       
+select @bodyTag = '<body>'      
+select @endHtmlTag = '</body></html>'      
+select @emailSubject = ' Trail-Test-Run-FOR After Patching MIS server Health Report'+CONVERT(VARCHAR(max),GETDATE(),109)      
+Print @emailSubject      
+      
+----------------------------------------------------------------------------------------------      
+      
+ select  @textTitle1 = '<div><h5><U> Windows Server Deviation:</U></h5></div>'      
+set @tableHTML1 =     @textTitle1       
+      
+  select @tableHeaders1= '<table cellpadding=0 cellspacing=0 border=0> <tr bgcolor=#4b6c9e>' +      
+   '<td align=center><font face="calibri" color=White><b>servername</b></font></td>' +    -- Manually type headers      
+   '<td align=center><font face="calibri" color=White><b>Status</b></font></td></tr>'      
+      
+   IF Exists ( Select 1  from #Serverstatus )      
+Begin      
+select @body1 =      
+(      
+   select       
+           td = servername,     -- Here we put the column names      
+           td = serverStaus     -- Here we put the column names      
+               -- Here we put the column names      
+   from #Serverstatus      
+          -- Normal WHERE clause      
+        
+   for XML raw('tr'), elements      
+)      
+       
+set @body1 = REPLACE(@body1, '<td>', '<td align=center><font face="calibri">')      
+set @body1 = REPLACE(@body1, '</td>', '</font></td>')      
+set @body1 = REPLACE(@body1, '_x0020_', space(1))      
+set @body1 = Replace(@body1, '_x003D_', '=')      
+set @body1 = Replace(@body1, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body1 = Replace(@body1, '<tr><TRRow>1</TRRow>', '<tr bgcolor=#EEEEF4>')      
+set @body1 = Replace(@body1, '<TRRow>0</TRRow>', '')      
+set @tableHTML1 = @tableHTML1 + @tableHeaders1 + @body1 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+    select @body1 = '<B>All windows servers are online  No user action required  </B>'      
+    select @tableHeaders1 = ''      
+set @tableHTML1 = @tableHTML1 + @tableHeaders1 + @body1       
+      
+END       
+-----------------------------------------------------------------------------      
+select  @textTitle9 = '<div><h5><U>After Patching Diviation Report</U></h5></div>'      
+set @tableHTML9 =     @textTitle9      
+      
+ select @tableHeaders9='<table cellpadding=0 cellspacing=0 border=0><tr bgcolor=#4b6c9e>' +      
+       
+   '<td align=center><font face="calibri" color=White><b>Serverstatus</b></font></td>' +    -- Manually type headers      
+    '<td align=center><font face="calibri" color=White><b>sqlservices</b></font></td>' +       
+  '<td align=center><font face="calibri" color=White><b>dbstatus</b></font></td>' +       
+   '<td align=center><font face="calibri" color=White><b>GetMirroingStatus_ap</b></font></td>' +       
+    '<td align=center><font face="calibri" color=White><b>logshipping_status</b></font></td>' +       
+   '<td align=center><font face="calibri" color=White><b>GetAAG_STATUS</b></font></td></tr>'      
+IF EXISTS (SELECT 1 FROM #AllServerinfo)      
+BEGIN       
+      
+select @body9=      
+(select      
+           td = Serverstatus,     -- Here we put the column names      
+                  
+           td = servicetable ,      
+td = dbstatus ,      
+td = GetMirroingStatus_ap ,      
+td = logshipping_status ,      
+td = GetAAG_STATUS       
+   from #AllServerinfo      
+      
+      for XML raw('tr'), elements      
+)      
+      
+    
+set @body9 = REPLACE(@body9, '<td>', '<td align=center><font face="calibri">')      
+set @body9 = REPLACE(@body9, '</td>', '</font></td>')      
+set @body9 = REPLACE(@body9, '_x0040_', space(1))      
+set @body9 = Replace(@body9, '_x004D_', '=')      
+set @body9 = Replace(@body9, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body9 = Replace(@body9, '<tr><TRRow>4</TRRow>', '<tr bgcolor=#EEEEF4>')      
+set @body9 = Replace(@body9, '<TRRow>0</TRRow>', '')      
+set @tableHTML9 = @tableHTML9 + @tableHeaders9 + @body9 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+    set @tableHTML9 = ''       
+      
+END       
+      
+      
+-----------------------------------------------------------------------------------------------------------      
+select  @textTitle10 = '<div><h5><U> Patching Summary:</U></h5></div>'      
+set @tableHTML10 =     @textTitle10       
+      
+  select @tableHeaders10= '<table cellpadding=0 cellspacing=0 border=0> <tr bgcolor=#4b6c9e>' +      
+  '<td align=center><font face="calibri" color=White><b>Total Servers</b></font></td>' +      
+   '<td align=center><font face="calibri" color=White><b>Total DB</b></font></td>' +           
+ '<td align=center><font face="calibri" color=White><b>Total Services</b></font></td></tr>'      
+         
+      
+   IF exists (select 1 from #totalsummary1)      
+begin      
+select @body10 =      
+(      
+   select       
+           td = ToatlServers,    -- Here we put the column names      
+           td = ToatalDB,      -- Here we put the column names      
+           td = Totalservices -- Here we put the column names      
+   from #totalsummary1      
+          -- Normal WHERE clause      
+        
+   for XML raw('tr'), elements      
+)      
+      
+      
+set @body10 = REPLACE(@body10, '<td>', '<td align=center><font face="calibri">')      
+set @body10 = REPLACE(@body10, '</td>', '</font></td>')      
+set @body10 = REPLACE(@body10, '_x0020_', space(1))      
+set @body10 = Replace(@body10, '_x003D_', '=')      
+set @body10 = Replace(@body10, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body10 = Replace(@body10, '<tr><TRRow>2</TRRow>', '<tr bgcolor=#EEEEF4>')      
+set @body10 = Replace(@body10, '<TRRow>0</TRRow>', '')      
+set @tableHTML10 = @tableHTML10 + @tableHeaders10 + @body10 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+   set @tableHTML10 = ''      
+      
+END       
+      
+-----------------------------------------------------------------------------------------------------------      
+select  @textTitle11 = '<div><h5><U> Patching Validation report:</U></h5></div>'      
+set @tableHTML11 =     @textTitle11       
+      
+  select @tableHeaders11= '<table cellpadding=0 cellspacing=0 border=0> <tr bgcolor=#4b6c9e>' +      
+   '<td align=center><font face="calibri" color=White><b>servername</b></font></td>' +      
+   '<td align=center><font face="calibri" color=White><b>afterpatching</b></font></td>' +        
+   '<td align=center><font face="calibri" color=White><b>beforepatching</b></font></td>' +           
+   '<td align=center><font face="calibri" color=White><b>comments</b></font></td></tr>'      
+         
+      
+   IF exists (select 1 from #sumamry1)      
+begin      
+select @body11 =      
+(      
+   select       
+           td = servername,    -- Here we put the column names      
+           td = afterpatching,      -- Here we put the column names      
+           td = beforepatching,      
+     td=comments  ------re we put the column names      
+   from #sumamry1      
+          -- Normal WHERE clause      
+        
+   for XML raw('tr'), elements      
+)      
+      
+      
+set @body11 = REPLACE(@body11, '<td>', '<td align=center><font face="calibri">')      
+set @body11 = REPLACE(@body11, '</td>', '</font></td>')      
+set @body11 = REPLACE(@body11, '_x0020_', space(1))      
+set @body11 = Replace(@body11, '_x003D_', '=')      
+set @body11 = Replace(@body11, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body11 = Replace(@body11, '<tr><TRRow>2</TRRow>', '<tr bgcolor=#EEEEF4>')      
+set @body11 = Replace(@body11, '<TRRow>0</TRRow>', '')      
+set @tableHTML11 = @tableHTML11 + @tableHeaders11 + @body11 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+   set @tableHTML11 = ''      
+      
+END       
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+----------------------------------------------------------------------------------------------------      
+      
+select  @textTitle2 = '<div><h5><U> SQLserver Services Status:</U></h5></div>'      
+set @tableHTML2 =     @textTitle2       
+      
+  select @tableHeaders2= '<table cellpadding=0 cellspacing=0 border=0> <tr bgcolor=#4b6c9e>' +      
+  '<td align=center><font face="calibri" color=White><b>servername</b></font></td>' +      
+   '<td align=center><font face="calibri" color=White><b>name</b></font></td>' +     -- Manually type headers      
+ '<td align=center><font face="calibri" color=White><b>StartMode</b></font></td>' +      
+ '<td align=center><font face="calibri" color=White><b>Status</b></font></td></tr>'      
+         
+      
+   IF exists (select 1 from #servicetable)      
+begin      
+select @body2 =      
+(      
+   select       
+           td = servername,     -- Here we put the column names      
+           td = name,      -- Here we put the column names      
+           td = StartMode ,       
+     td=Status      -- Here we put the column names      
+   from #servicetable      
+          -- Normal WHERE clause      
+        
+   for XML raw('tr'), elements      
+)      
+      
+      
+set @body2 = REPLACE(@body2, '<td>', '<td align=center><font face="calibri">')      
+set @body2 = REPLACE(@body2, '</td>', '</font></td>')      
+set @body2 = REPLACE(@body2, '_x0020_', space(1))      
+set @body2 = Replace(@body2, '_x003D_', '=')      
+set @body2 = Replace(@body2, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body2 = Replace(@body2, '<tr><TRRow>2</TRRow>', '<tr bgcolor=#EEEEF4>')      
+set @body2 = Replace(@body2, '<TRRow>0</TRRow>', '')      
+set @tableHTML2 = @tableHTML2 + @tableHeaders2 + @body2 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+   set @tableHTML2 = ''      
+      
+END       
+      
+      
+-----------------------------------------------------------------------------------------------------      
+select  @textTitle3 = '<div><h5><U>Verified SQL Server Instances:</U></h5></div>'      
+set @tableHTML3 =     @textTitle3       
+      
+ select @tableHeaders3='<table cellpadding=0 cellspacing=0 border=0><tr bgcolor=#4b6c9e>' +      
+'<td align=center><font face="calibri" color=White><b>servername</b></font></td></tr>'          
+         
+      
+IF exists (select 1 from #Serverinvloved)      
+ BEGIN      
+ select @body3 =      
+ (      
+    select       
+      td = servername    -- Here we put the column names      
+     -- Here we put the column names      
+    from #Serverinvloved      
+     -- Normal WHERE clause      
+        
+    for XML raw('tr'), elements      
+)      
+      
+      
+set @body3 = REPLACE(@body3, '<td>', '<td align=center><font face="calibri">')      
+set @body3 = REPLACE(@body3, '</td>', '</font></td>')      
+set @body3 = REPLACE(@body3, '_x0030_', space(1))      
+set @body3 = Replace(@body3, '_x003D_', '=')      
+set @body3 = Replace(@body3, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body3 = Replace(@body3, '<tr><TRRow>3</TRRow>', '<tr bgcolor=#EEEEF4>')      
+set @body3 = Replace(@body3, '<TRRow>0</TRRow>', '')      
+set @tableHTML3 = @tableHTML3 + @tableHeaders3 + @body3 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+          
+    set @tableHTML3 =     ''       
+      
+END       
+------------------------------------------------------------------------------------------------      
+select  @textTitle4 = '<div><h5><U> DB Status:</U></h5></div>'      
+set @tableHTML4 =     @textTitle4       
+      
+ select @tableHeaders4='<table cellpadding=0 cellspacing=0 border=0><tr bgcolor=#4b6c9e>' +      
+       
+   '<td align=center><font face="calibri" color=White><b>servername</b></font></td>' +    -- Manually type headers      
+   '<td align=center><font face="calibri" color=White><b>databasename</b></font></td>' +     -- Manually type headers      
+   '<td align=center><font face="calibri" color=White><b>state_desc</b></font></td></tr>'      
+IF EXISTS (SELECT 1 FROM #dbstatus)      
+BEGIN       
+      
+select @body4=      
+(select      
+           td = servername,     -- Here we put the column names      
+           td = databasename,      -- Here we put the column names      
+           td = state_desc       
+         -- Here we put the column names      
+   from #dbstatus      
+      
+      for XML raw('tr'), elements      
+)      
+      
+      
+set @body4 = REPLACE(@body4, '<td>', '<td align=center><font face="calibri">')      
+set @body4 = REPLACE(@body4, '</td>', '</font></td>')      
+set @body4 = REPLACE(@body4, '_x0040_', space(1))      
+set @body4 = Replace(@body4, '_x004D_', '=')      
+set @body4 = Replace(@body4, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body4 = Replace(@body4, '<tr><TRRow>4</TRRow>', '<tr bgcolor=#EEEEF4>')      
+set @body4 = Replace(@body4, '<TRRow>0</TRRow>', '')      
+set @tableHTML4 = @tableHTML4 + @tableHeaders4 + @body4 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+    set @tableHTML4 = ''       
+      
+END       
+-------------------------------------------------------------------------------------------      
+select  @textTitle5 = '<div><h5><U>DB_MirroringStatus:</U></h5></div>'      
+set @tableHTML5 =     @textTitle5       
+      
+ select @tableHeaders5='<table cellpadding=0 cellspacing=0 border=0><tr bgcolor=#4b6c9e>' +      
+   '<td align=center><font face="calibri" color=White><b>servername</b></font></td>' +    -- Manually type headers      
+   '<td align=center><font face="calibri" color=White><b>Databasename</b></font></td>' +     -- Manually type headers      
+   '<td align=center><font face="calibri" color=White><b>mirroring_state_desc</b></font></td>'+      
+    '<td align=center><font face="calibri" color=White><b>mirroring_role_desc</b></font></td>'+      
+  '<td align=center><font face="calibri" color=White><b>mirroring_partner_instance</b></font></td></tr>'      
+      
+      
+IF EXISTS(SELECT 1 FROM #GetMirroingStatus_ap)      
+BEGIN      
+select @body5 =      
+(      
+   select       
+       td =   servername      
+      ,td = Databasename      
+      ,td = mirroring_state_desc      
+      ,td = mirroring_role_desc      
+      ,td =mirroring_partner_instance      
+                 
+      -- Here we put the column names      
+  from #GetMirroingStatus_ap      
+          -- Normal WHERE clause      
+        
+   for XML raw('tr'), elements      
+)      
+      
+      
+set @body5 = REPLACE(@body5, '<td>', '<td align=center><font face="calibri">')      
+set @body5 = REPLACE(@body5, '</td>', '</font></td>')      
+set @body5 = REPLACE(@body5, '_x0050_', space(1))      
+set @body5 = Replace(@body5, '_x005D_', '=')      
+set @body5 = Replace(@body5, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body5 = Replace(@body5, '<tr><TRRow>5</TRRow>', '<tr bgcolor=#EEEEF5>')      
+set @body5 = Replace(@body5, '<TRRow>0</TRRow>', '')      
+set @tableHTML5 = @tableHTML5 + @tableHeaders5 + @body5 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+   set @tableHTML5 = ''      
+      
+END      
+-------------------------------------------------------      
+select  @textTitle6 = '<div><h5><U>Log Shipping deviation:</U></h5></div>'      
+set @tableHTML6 =     @textTitle6       
+      
+ select @tableHeaders6='<table cellpadding=0 cellspacing=0 border=0><tr bgcolor=#4b6c9e>' +      
+   '<td align=center><font face="calibri" color=White><b>servername</b></font></td>' +    -- Manually type headers      
+   '<td align=center><font face="calibri" color=White><b>primary_server</b></font></td>' +        
+      '<td align=center><font face="calibri" color=White><b>primary_database</b></font></td></tr>'  -- Manually type headers      
+  -- '<td align=center><font face="calibri" color=White><b>restore_delay</b></font></td>'+      
+  --  '<td align=center><font face="calibri" color=White><b>time_since_last_restore</b></font></td>'+      
+  --'<td align=center><font face="calibri" color=White><b>last_copied_date</b></font></td>'+      
+  --'<td align=center><font face="calibri" color=White><b>last_restored_date</b></font></td>'+      
+  --'<td align=center><font face="calibri" color=White><b>last_restored_file</b></font></td>'+      
+  --'<td align=center><font face="calibri" color=White><b>disconnect_users</b></font></td>'+      
+  --'<td align=center><font face="calibri" color=White><b>backup_source_directory</b></font></td>'+      
+  --'<td align=center><font face="calibri" color=White><b>backup_destination_directory</b></font></td>'+      
+  --'<td align=center><font face="calibri" color=White><b>monitor_server</b></font></td></tr>'      
+      
+  IF EXISTS (SELECT 1 FROM #logshipping_status )      
+  BEGIN       
+      
+ SELECT @body6=(      
+ SELECT       
+TD=servername       
+,TD=primary_server      
+,TD=primary_database      
+--,TD=restore_delay      
+--,TD=time_since_last_restore      
+--,TD=last_copied_date      
+--,TD=last_restored_date      
+--,TD=last_copied_file      
+--,TD=last_restored_file      
+--,TD=disconnect_users      
+--,TD=backup_source_directory      
+--,TD=backup_destination_directory      
+--,TD=monitor_server      
+       
+ from #logshipping_status      
+          -- Normal WHERE clause      
+        
+   for XML raw('tr'), elements      
+)      
+      
+      
+set @body6 = REPLACE(@body6, '<td>', '<td align=center><font face="calibri">')      
+set @body6 = REPLACE(@body6, '</td>', '</font></td>')      
+set @body6 = REPLACE(@body6, '_x0060_', space(1))      
+set @body6 = Replace(@body6, '_x006D_', '=')      
+set @body6 = Replace(@body6, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body6 = Replace(@body6, '<tr><TRRow>6</TRRow>', '<tr bgcolor=#EEEEF6>')      
+set @body6 = Replace(@body6, '<TRRow>0</TRRow>', '')      
+set @tableHTML6 = @tableHTML6 + @tableHeaders6 + @body6 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+    set @tableHTML6 = ''      
+      
+END       
+----------------------------------------------------------------      
+select  @textTitle7 = '<div><h5><U>AAG STATUS:</U></h5></div>'      
+set @tableHTML7 =     @textTitle7       
+      
+ select @tableHeaders7='<table cellpadding=0 cellspacing=0 border=0><tr bgcolor=#4b6c9e>' +      
+   '<td align=center><font face="calibri" color=White><b>servername</b></font></td>' +    -- Manually type headers      
+   '<td align=center><font face="calibri" color=White><b>state</b></font></td>' +     -- Manually type headers      
+   '<td align=center><font face="calibri" color=White><b>ip_address</b></font></td>'+      
+    '<td align=center><font face="calibri" color=White><b>AG_Name</b></font></td>'+      
+  '<td align=center><font face="calibri" color=White><b>active_node</b></font></td>'+      
+   '<td align=center><font face="calibri" color=White><b>passive_node</b></font></td>'+      
+    '<td align=center><font face="calibri" color=White><b>role_desc</b></font></td>'+      
+    '<td align=center><font face="calibri" color=White><b>Listener</b></font></td></tr>'      
+      
+      
+IF EXISTS(SELECT 1 FROM #GetAAG_STATUS)      
+BEGIN      
+select @body7 =      
+( select       
+TD=ServerName      
+,TD=state      
+,TD=ip_address      
+,TD=AG_Name      
+,TD=Listener      
+,TD=active_node      
+,TD=passive_node      
+,TD=role_desc      
+      -- Here we put the column names      
+   from #GetAAG_STATUS      
+          -- Normal WHERE clause      
+        
+   for XML raw('tr'), elements      
+)      
+      
+set @body7 = REPLACE(@body7, '<td>', '<td align=center><font face="calibri">')      
+set @body7 = REPLACE(@body7, '</td>', '</font></td>')      
+set @body7 = REPLACE(@body7, '_x0070_', space(1))      
+set @body7 = Replace(@body7, '_x007D_', '=')      
+set @body7 = Replace(@body7, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body7 = Replace(@body7, '<tr><TRRow>7</TRRow>', '<tr bgcolor=#EEEEF7>')      
+set @body7 = Replace(@body7, '<TRRow>0</TRRow>', '')      
+set @tableHTML7 = @tableHTML7 + @tableHeaders7 + @body7 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+          
+set @tableHTML7 = ''      
+      
+END       
+--------------------------------------------------------------------------------------      
+select  @textTitle8 = '<div><h5><U>ErrorLog Information:</U></h5></div>'      
+set @tableHTML8 =     @textTitle8       
+      
+ select @tableHeaders8='<table cellpadding=0 cellspacing=0 border=0><tr bgcolor=#4b6c9e>' +      
+'<td align=center><font face="calibri" color=White><b>servername</b></font></td>' +    -- Manually type headers      
+'<td align=center><font face="calibri" color=White><b>Logdate</b></font></td>' +     -- Manually type headers      
+'<td align=center><font face="calibri" color=White><b>ProcessInfo</b></font></td>'+      
+'<td align=center><font face="calibri" color=White><b>Text</b></font></td></tr>'      
+      
+      
+IF EXISTS(SELECT 1 FROM #ap_errorlog)      
+BEGIN      
+select @body8 =      
+(      
+   select       
+           td = servername,     -- Here we put the column names      
+           td = Logdate,      -- Here we put the column names      
+           td = Processinfo ,       
+     td =  [Text]     -- Here we put the column names      
+   from #ap_errorlog      
+          -- Normal WHERE clause      
+      
+   for XML raw('tr'), elements      
+)      
+      
+      
+set @body8 = REPLACE(@body8, '<td>', '<td align=center><font face="calibri">')      
+set @body8 = REPLACE(@body8, '</td>', '</font></td>')      
+set @body8 = REPLACE(@body8, '_x0080_', space(1))      
+set @body8 = Replace(@body8, '_x008D_', '=')      
+set @body8 = Replace(@body8, '<tr><TRRow>0</TRRow>', '<tr bgcolor=#F8F8FD>')      
+set @body8 = Replace(@body8, '<tr><TRRow>8</TRRow>', '<tr bgcolor=#EEEEF8>')      
+set @body8 = Replace(@body8, '<TRRow>0</TRRow>', '')      
+set @tableHTML8 = @tableHTML8 + @tableHeaders8 + @body8 + '</table>'      
+       
+END       
+ELSE       
+BEGIN      
+   set @tableHTML8 = ''       
+      
+END       
+------------------------------------------------------------------------------------------------------      
+set @htmlTags = @htmlTags + @bodyTag+ @tableHTML10+@tableHTML9+@tableHTML1+@tableHTML2+@tableHTML4+@tableHTML5+@tableHTML6+@tableHTML7+@tableHTML11+@endHtmlTag      
+exec msdb.dbo.sp_send_dbmail      
+   @profile_name = 'Production Database Mail',      
+   --@recipients = 'ag385034@ncratleos.com',      
+    @recipients = 'ag385034@ncratleos.com;ly3850020@ncratleos.com;db385016@ncratleos.com;',      
+  --@recipients = 'agunda@cardtronics.com;nyelkur@cardtronics.com;nketa@cardtronic.com;sbokka@cardtronics.com;salasayam@cardtronics.com;vtavva@cardtronics.com',      
+   @body = @htmlTags,      
+   @subject = @emailSubject,      
+   @body_format = 'HTML'      
+         
+   END      
+       
+      
+      
+      
+      
+         
